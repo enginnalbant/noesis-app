@@ -11,11 +11,16 @@ import {
 } from '../preferences/types.ts'
 
 /**
- * Approved local wallpaper limits:
- * - 15 MiB max file size: accommodates high-quality 4K PNG/WebP/JPEG images
- *   while avoiding excessive IndexedDB quota pressure.
- * - 7680px max width/height and 33,177,600 max pixels (8K UHD): prevents
- *   decompression bombs and excessive GPU/RAM usage.
+ * Approved local wallpaper limits (Stage 04, Step 05):
+ * - MAX_WALLPAPER_BYTES (15 MiB = 15,728,640 bytes): accommodates high-quality
+ *   4K JPEG/WebP/PNG desktop wallpapers without lossy recompression while
+ *   keeping IndexedDB writes fast and within conservative browser origin quotas.
+ * - MAX_WALLPAPER_DIMENSION (7680 px): supports up to 8K UHD displays and wide
+ *   monitors while staying below common GPU max-texture-size limits (8192–16384 px)
+ *   and rejecting extreme aspect-ratio strips.
+ * - MAX_WALLPAPER_PIXELS (33,177,600 px = 7680 × 4320): decoded RGBA bitmaps
+ *   occupy ~4 bytes/pixel in RAM/VRAM (~126.6 MiB at 8K UHD). Capping total
+ *   decoded pixels protects against small compressed decompression bombs.
  */
 export const MAX_WALLPAPER_BYTES = 15 * 1024 * 1024
 export const MAX_WALLPAPER_DIMENSION = 7680

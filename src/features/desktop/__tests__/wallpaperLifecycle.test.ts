@@ -123,6 +123,148 @@ describe('Wallpaper Asset Lifecycle', () => {
     assert.equal(unavailErr.ok, false)
     if (!unavailErr.ok) assert.equal(unavailErr.error.code, 'storage-unavailable')
   })
+
+  it('safe replacement preserves previous active asset on write, retrieval, or preference failure and cleans up only after commit', async () => {
+    const events: string[] = []
+    const mem = createMemoryRepository()
+    let failNextPut = false
+    let failNextGet = false
+    let failNextDelete = false
+
+    const instrumentedRepo: WallpaperAssetRepository = {
+      isAvailable: () => true,
+      async get(id) {
+        events.push(`get:${id}`)
+        if (failNextGet) {
+          failNextGet = false
+          return null
+        }
+        return mem.repository.get(id)
+      },
+      async put(record) {
+        events.push(`put:${record.metadata.id}`)
+        if (failNextPut) {
+          failNextPut = false
+          throw new WallpaperOperationError('write-failed', 'Simulated write failure.')
+        }
+        return mem.repository.put(record)
+      },
+      async delete(id) {
+        events.push(`delete:${id}`)
+        if (failNextDelete) {
+          failNextDelete = false
+          throw new WallpaperOperationError('delete-failed', 'Simulated delete failure.')
+        }
+        return mem.repository.delete(id)
+      },
+    }
+
+    let idSeq = 0
+    const lifecycle = createWallpaperAssetLifecycle({
+      repository: instrumentedRepo,
+      listAssetIds: async () => Array.from(mem.data.keys()),
+      decodeDimensions: async () => ({ width: 1920, height: 1080 }),
+      generateAssetId: () => `wp-v${++idSeq}`,
+    })
+
+    const blob = new Blob([PNG_BYTES], { type: 'image/png' })
+    const initial = await lifecycle.importAsset(blob)
+    assert.equal(initial.ok, true)
+    let activeAssetId: WallpaperAssetId | null = initial.ok ? initial.assetId : null
+    assert.equal(activeAssetId, 'wp-v1')
+
+    // 1. Failed write preserves previous active asset
+    failNextPut = true
+    const writeFailed = await lifecycle.replaceAsset(blob, {
+      previousAssetId: activeAssetId,
+      commitPreference: () => {
+        events.push('commit:should-not-run')
+        return true
+      },
+    })
+    assert.equal(writeFailed.ok, false)
+    assert.equal(activeAssetId, 'wp-v1')
+    assert.equal(mem.data.has('wp-v1'), true)
+
+    // 2. Failed retrieval verification rolls back new asset and preserves previous asset
+    failNextGet = true
+    const verifyFailed = await lifecycle.replaceAsset(blob, {
+      previousAssetId: activeAssetId,
+      commitPreference: () => {
+        events.push('commit:should-not-run')
+        return true
+      },
+    })
+    assert.equal(verifyFailed.ok, false)
+    assert.equal(mem.data.has('wp-v1'), true)
+    assert.equal(mem.data.has('wp-v3'), false)
+
+    // 3. Failed preference transition rolls back new asset and preserves previous asset
+    const prefFailed = await lifecycle.replaceAsset(blob, {
+      previousAssetId: activeAssetId,
+      commitPreference: () => false,
+    })
+    assert.equal(prefFailed.ok, false)
+    assert.equal(activeAssetId, 'wp-v1')
+    assert.equal(mem.data.has('wp-v1'), true)
+    assert.equal(mem.data.has('wp-v4'), false)
+
+    // 4. Successful replacement runs put -> get (verify) -> commitPreference -> delete(previous)
+    events.length = 0
+    const replaced = await lifecycle.replaceAsset(blob, {
+      previousAssetId: activeAssetId,
+      commitPreference: (nextId) => {
+        events.push(`commit:${nextId}`)
+        activeAssetId = nextId
+        return true
+      },
+    })
+    assert.equal(replaced.ok, true)
+    if (replaced.ok) {
+      assert.equal(replaced.assetId, 'wp-v5')
+      assert.equal(replaced.previousDeleted, true)
+    }
+    assert.deepEqual(events, ['put:wp-v5', 'get:wp-v5', 'commit:wp-v5', 'delete:wp-v1'])
+    assert.equal(mem.data.has('wp-v1'), false)
+    assert.equal(mem.data.has('wp-v5'), true)
+
+    // 5. Active asset cannot be deleted prematurely if preference clear fails
+    const blockedRemove = await lifecycle.removeActiveAsset('wp-v5', {
+      getActiveAssetId: () => activeAssetId,
+      clearPreference: () => false,
+    })
+    assert.equal(blockedRemove.ok, false)
+    assert.equal(blockedRemove.preferenceCleared, false)
+    assert.equal(mem.data.has('wp-v5'), true)
+    assert.equal(activeAssetId, 'wp-v5')
+
+    // 6. Failed storage deletion after preference clear keeps preference metadata consistent
+    failNextDelete = true
+    const deleteErr = await lifecycle.removeActiveAsset('wp-v5', {
+      getActiveAssetId: () => activeAssetId,
+      clearPreference: () => {
+        activeAssetId = null
+        return true
+      },
+    })
+    assert.equal(deleteErr.ok, false)
+    assert.equal(deleteErr.preferenceCleared, true)
+    assert.equal(activeAssetId, null)
+    if (!deleteErr.ok) assert.equal(deleteErr.error.code, 'delete-failed')
+
+    // 7. Orphan cleanup deletes unreferenced assets and never deletes the referenced active asset
+    const keep = await lifecycle.importAsset(blob)
+    assert.equal(keep.ok, true)
+    activeAssetId = keep.ok ? keep.assetId : null // wp-v6; wp-v5 is now orphaned
+    assert.equal(mem.data.has('wp-v5'), true)
+    assert.equal(mem.data.has('wp-v6'), true)
+
+    const cleanup = await lifecycle.cleanupOrphanedAssets(activeAssetId)
+    assert.deepEqual(cleanup.deletedIds, ['wp-v5'])
+    assert.deepEqual(cleanup.failedIds, [])
+    assert.equal(mem.data.has('wp-v5'), false)
+    assert.equal(mem.data.has('wp-v6'), true)
+  })
 })
 
 describe('Wallpaper Object URL Manager', () => {

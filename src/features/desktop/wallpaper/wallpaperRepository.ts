@@ -17,6 +17,7 @@ import { isSupportedWallpaperMimeType, WallpaperOperationError } from './validat
 export const WALLPAPER_ASSETS_DB_VERSION = 1
 
 export interface IndexedDbWallpaperRepository extends WallpaperAssetRepository {
+  listIds(): Promise<WallpaperAssetId[]>
   close(): void
 }
 
@@ -292,6 +293,41 @@ export function createIndexedDbWallpaperRepository(
     })
   }
 
+  async function listIds(): Promise<WallpaperAssetId[]> {
+    const db = await openDatabase()
+    return new Promise<WallpaperAssetId[]>((resolve, reject) => {
+      try {
+        const tx = db.transaction(WALLPAPER_ASSETS_STORE_NAME, 'readonly')
+        const store = tx.objectStore(WALLPAPER_ASSETS_STORE_NAME)
+        const request = store.getAllKeys()
+
+        request.onsuccess = () => {
+          const keys = Array.isArray(request.result) ? request.result : []
+          resolve(keys.filter((key): key is WallpaperAssetId => isValidWallpaperAssetId(key)))
+        }
+
+        request.onerror = () => {
+          reject(
+            new WallpaperOperationError('read-failed', 'Could not list stored wallpaper assets.'),
+          )
+        }
+
+        tx.onabort = () => {
+          reject(
+            new WallpaperOperationError(
+              'read-failed',
+              'Wallpaper listing transaction was aborted.',
+            ),
+          )
+        }
+      } catch {
+        reject(
+          new WallpaperOperationError('read-failed', 'Could not list stored wallpaper assets.'),
+        )
+      }
+    })
+  }
+
   function close(): void {
     if (openDb) {
       openDb.close()
@@ -304,6 +340,7 @@ export function createIndexedDbWallpaperRepository(
     get,
     put,
     delete: remove,
+    listIds,
     close,
   }
 }

@@ -114,6 +114,25 @@ function createMockIndexedDB(options: MockIdbOptions = {}) {
                 })
                 return req
               },
+              getAllKeys() {
+                const req: Record<string, unknown> = {
+                  result: undefined,
+                  error: null,
+                  onsuccess: null,
+                  onerror: null,
+                }
+                queueMicrotask(() => {
+                  if (failMode === 'read') {
+                    req.error = new Error('read failed')
+                    ;(req.onerror as (() => void) | null)?.()
+                    return
+                  }
+                  req.result = Array.from(data.keys())
+                  ;(req.onsuccess as (() => void) | null)?.()
+                  ;(tx.oncomplete as (() => void) | null)?.()
+                })
+                return req
+              },
             }
           },
         }
@@ -192,9 +211,11 @@ describe('IndexedDB Wallpaper Asset Repository', () => {
 
     // Connection should be opened once and reused across operations
     assert.equal(mock.getOpenCalls(), 1)
+    assert.deepEqual(await repo.listIds(), ['wp-100'])
 
     await repo.delete('wp-100')
     assert.equal(await repo.get('wp-100'), null)
+    assert.deepEqual(await repo.listIds(), [])
 
     repo.close()
     assert.equal(mock.getCloseCalls(), 1)
