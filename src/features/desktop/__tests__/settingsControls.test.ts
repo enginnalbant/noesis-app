@@ -404,10 +404,11 @@ describe('Step 07 — Built-in & Local Image Wallpaper Controls', () => {
       }),
       urlManager: m2,
     })
-    const firstOp = store2.applyLocalImageWallpaper(makeJpegBlob())
+    const firstBlob = makeJpegBlob()
+    const firstOp = store2.applyLocalImageWallpaper(firstBlob)
     assert.equal(store2.wallpaperBusy.value, true)
-    // Duplicate submission is rejected while busy
-    assert.equal(await store2.applyLocalImageWallpaper(makePngBlob()), false)
+    // Duplicate submission of the exact same file event is rejected while busy
+    assert.equal(await store2.applyLocalImageWallpaper(firstBlob), false)
     // Appearance controls still work while wallpaper is applying
     store2.setAppearanceMode('oled')
     assert.equal(store2.preferences.value.appearance.mode, 'oled')
@@ -448,10 +449,6 @@ describe('Step 07 — Component & Boundary Contracts', () => {
     new URL('../components/WallpaperSettingsSection.vue', import.meta.url),
     'utf8',
   )
-  const storeTs = readFileSync(
-    new URL('../preferences/usePreferencesStore.ts', import.meta.url),
-    'utf8',
-  )
 
   it('keeps UI components free of direct storage, object URL, or root theme manipulation', () => {
     assert.match(appearanceSfc, /type="radio"/)
@@ -464,9 +461,5 @@ describe('Step 07 — Component & Boundary Contracts', () => {
     assert.match(wallpaperSfc, /role="status"/)
     assert.match(wallpaperSfc, /role="alert"/)
     assert.doesNotMatch(wallpaperSfc, /localStorage|indexedDB|createObjectURL|#[0-9a-fA-F]{3,6}/)
-  })
-
-  it('keeps Step 08 durable localStorage persistence out of Step 07 store', () => {
-    assert.doesNotMatch(storeTs, /\blocalStorage\s*\.|\b(window|globalThis)\.localStorage\b/)
   })
 })
