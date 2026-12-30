@@ -1,10 +1,16 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import type { ViewportSize } from './types.ts'
+import type { WallpaperConfig } from './preferences/types.ts'
 import { useDesktopStore } from './state/useDesktopStore.ts'
+import DesktopWallpaper from './wallpaper/DesktopWallpaper.vue'
 import WidgetFrame from './widgets/WidgetFrame.vue'
 import WidgetContextMenu from './components/WidgetContextMenu.vue'
 import WorkspaceBar from './components/WorkspaceBar.vue'
+
+defineProps<{
+  wallpaper?: WallpaperConfig
+}>()
 
 const store = useDesktopStore()
 const canvasRef = ref<HTMLElement | null>(null)
@@ -46,6 +52,8 @@ onBeforeUnmount(() => {
     data-testid="desktop-canvas"
     @pointerdown="onCanvasPointerDown"
   >
+    <DesktopWallpaper :wallpaper="wallpaper" />
+
     <template v-for="widget in store.activeWidgets.value" :key="widget.id">
       <WidgetFrame
         v-if="store.state.value.layouts[widget.id]"
