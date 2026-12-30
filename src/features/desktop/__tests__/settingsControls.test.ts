@@ -348,6 +348,11 @@ describe('Step 07 — Built-in & Local Image Wallpaper Controls', () => {
     assert.equal(await store.applyLocalImageWallpaper(makePngBlob()), false)
     assert.equal(store.wallpaperError.value, formatWallpaperErrorMessage('dimensions-too-large'))
 
+    // Excessive decoded pixel count rejected (even when each side <= MAX_WALLPAPER_DIMENSION)
+    nextDims = { width: 6000, height: 6000 }
+    assert.equal(await store.applyLocalImageWallpaper(makePngBlob()), false)
+    assert.equal(store.wallpaperError.value, formatWallpaperErrorMessage('dimensions-too-large'))
+
     // Corrupt/undecodable file rejected
     nextDims = { width: 1920, height: 1080 }
     shouldFailDecode = true
@@ -359,6 +364,16 @@ describe('Step 07 — Built-in & Local Image Wallpaper Controls', () => {
     assert.equal(store.activeImageUrl.value, activeUrl)
     assert.equal(records.has(activeId), true)
     assert.equal(records.size, 1)
+
+    // Switching from active local image to a built-in preset transitions preference before deleting asset
+    assert.equal(await store.setSolidWallpaper('deep-slate'), true)
+    assert.deepEqual(store.preferences.value.wallpaper, {
+      mode: 'solid',
+      presetId: 'deep-slate',
+    })
+    assert.equal(store.activeImageUrl.value, null)
+    assert.equal(records.has(activeId), false)
+    assert.equal(manager.size(), 0)
 
     store.dispose()
     controller.dispose()

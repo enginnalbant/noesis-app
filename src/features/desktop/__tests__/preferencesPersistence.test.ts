@@ -586,6 +586,124 @@ describe('Step 08 — Atomic Commit, Rollback, Async Races & Conservative Orphan
     controller.dispose()
   })
 
+  it('handles A-then-B when A completes first, boot-vs-user race, malformed JSON recovery, and failed rollback surfacing', async () => {
+    const env = createFakeThemeEnv(false)
+    const controller = createAppearanceController({
+      target: env.target,
+      matchMedia: env.matchMedia,
+    })
+
+    // 1. Malformed JSON recovers to defaults with recoveryNotice
+    const badJsonStorage = createFakeStorage({ [PREFERENCES_STORAGE_KEY]: '{not-valid-json' })
+    const badJsonRepo = createFakeRepo()
+    const badJsonStore = createPreferencesStore({
+      storage: badJsonStorage.storage,
+      appearanceController: controller,
+      assetLifecycle: createWallpaperAssetLifecycle({
+        repository: badJsonRepo.repo,
+        listAssetIds: () => badJsonRepo.repo.listIds(),
+      }),
+      urlManager: createFakeUrlTools().manager,
+    })
+    await badJsonStore.restorationPromise
+    assert.equal(badJsonStore.bootParseStatus.value, 'invalid')
+    assert.equal(badJsonStore.preferences.value.appearance.mode, 'system')
+    assert.match(badJsonStore.recoveryNotice.value ?? '', /invalid/i)
+    badJsonStore.dispose()
+
+    // 2. A then B where A completes first -> B still becomes final active selection
+    const raceStorage = createFakeStorage()
+    let idSeq = 0
+    const raceRepo = createFakeRepo()
+    const raceUrls = createFakeUrlTools()
+    const raceStore = createPreferencesStore({
+      storage: raceStorage.storage,
+      appearanceController: controller,
+      assetLifecycle: createWallpaperAssetLifecycle({
+        repository: raceRepo.repo,
+        listAssetIds: () => raceRepo.repo.listIds(),
+        decodeDimensions: async () => ({ width: 1280, height: 720 }),
+        generateAssetId: () => `wp-seq-${++idSeq}`,
+      }),
+      urlManager: raceUrls.manager,
+    })
+    await raceStore.restorationPromise
+    assert.equal(await raceStore.applyLocalImageWallpaper(makePngBlob(31)), true)
+    const urlA = raceStore.activeImageUrl.value!
+    assert.equal(await raceStore.applyLocalImageWallpaper(makePngBlob(32)), true)
+    assert.deepEqual(raceStore.preferences.value.wallpaper, { mode: 'image', assetId: 'wp-seq-2' })
+    assert.equal(raceUrls.revoked.includes(urlA), true)
+    raceStore.dispose()
+
+    // 3. Stale boot image restoration cannot overwrite a newer user preset selection
+    let releaseBootGet: (() => void) | null = null
+    const bootGetGate = new Promise<void>((resolve) => {
+      releaseBootGet = resolve
+    })
+    const bootRaceStorage = createFakeStorage({
+      [PREFERENCES_STORAGE_KEY]: JSON.stringify({
+        version: 1,
+        appearance: { mode: 'dark' },
+        wallpaper: { mode: 'image', assetId: 'wp-slow-boot' },
+      }),
+    })
+    const bootRaceRepo = createFakeRepo({
+      initialRecords: [makeStoredRecord('wp-slow-boot', 5)],
+      async onGet() {
+        await bootGetGate
+      },
+    })
+    const bootRaceUrls = createFakeUrlTools()
+    const bootRaceStore = createPreferencesStore({
+      storage: bootRaceStorage.storage,
+      appearanceController: controller,
+      assetLifecycle: createWallpaperAssetLifecycle({
+        repository: bootRaceRepo.repo,
+        listAssetIds: () => bootRaceRepo.repo.listIds(),
+      }),
+      urlManager: bootRaceUrls.manager,
+    })
+    // User switches to a solid preset while boot restoration is still pending
+    await bootRaceStore.setSolidWallpaper('warm-stone')
+    releaseBootGet!()
+    await bootRaceStore.restorationPromise
+    assert.deepEqual(bootRaceStore.preferences.value.wallpaper, {
+      mode: 'solid',
+      presetId: 'warm-stone',
+    })
+    assert.equal(bootRaceStore.activeImageUrl.value, null)
+    bootRaceStore.dispose()
+
+    // 4. Failed rollback after post-write error is surfaced as a recoverable error
+    const rollbackStorage = createFakeStorage({
+      [PREFERENCES_STORAGE_KEY]: JSON.stringify({
+        version: 1,
+        appearance: { mode: 'light' },
+        wallpaper: { mode: 'default' },
+      }),
+    })
+    const rollbackRepo = createFakeRepo()
+    const rollbackStore = createPreferencesStore({
+      storage: rollbackStorage.storage,
+      appearanceController: controller,
+      assetLifecycle: createWallpaperAssetLifecycle({
+        repository: rollbackRepo.repo,
+        listAssetIds: () => rollbackRepo.repo.listIds(),
+      }),
+      urlManager: createFakeUrlTools().manager,
+      onBeforePublishCommit() {
+        rollbackStorage.setFailSet(true)
+        throw new Error('Post-write failure')
+      },
+    })
+    await rollbackStore.restorationPromise
+    assert.equal(rollbackStore.setAppearanceMode('dark'), false)
+    assert.match(rollbackStore.wallpaperError.value ?? '', /restore the previous saved state/i)
+    rollbackStore.dispose()
+
+    controller.dispose()
+  })
+
   it('bootstraps preferences before Vue mount in src/main.ts', () => {
     const mainTs = readFileSync(new URL('../../../main.ts', import.meta.url), 'utf8')
     const bootIndex = mainTs.indexOf('bootstrapPreferences()')
