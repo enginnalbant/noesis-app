@@ -1,13 +1,88 @@
 <script setup lang="ts">
-// Stage 01: Deliberately empty DOM-based desktop work surface.
+import { onBeforeUnmount, onMounted, ref } from 'vue'
+import type { ViewportSize } from './types.ts'
+import { useDesktopStore } from './state/useDesktopStore.ts'
+import WidgetFrame from './widgets/WidgetFrame.vue'
+import WidgetContextMenu from './components/WidgetContextMenu.vue'
+import WorkspaceBar from './components/WorkspaceBar.vue'
+
+const store = useDesktopStore()
+const canvasRef = ref<HTMLElement | null>(null)
+const viewport = ref<ViewportSize>({
+  width: typeof window !== 'undefined' ? window.innerWidth : 1440,
+  height: typeof window !== 'undefined' ? window.innerHeight : 900,
+})
+
+function syncViewport(): void {
+  const rect = canvasRef.value?.getBoundingClientRect()
+  const width = rect && rect.width > 0 ? Math.round(rect.width) : window.innerWidth
+  const height = rect && rect.height > 0 ? Math.round(rect.height) : window.innerHeight
+  viewport.value = { width, height }
+  store.clampToViewport(viewport.value)
+}
+
+function onCanvasPointerDown(event: PointerEvent): void {
+  if (event.target === event.currentTarget) {
+    store.selectWidget(null)
+    store.closeContextMenu()
+  }
+}
+
+onMounted(() => {
+  syncViewport()
+  window.addEventListener('resize', syncViewport)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('resize', syncViewport)
+})
 </script>
 
 <template>
   <main
+    ref="canvasRef"
     class="desktop-canvas"
     aria-label="NOESIS Desktop Canvas"
     data-testid="desktop-canvas"
-  ></main>
+    @pointerdown="onCanvasPointerDown"
+  >
+    <template v-for="widget in store.activeWidgets.value" :key="widget.id">
+      <WidgetFrame
+        v-if="store.state.value.layouts[widget.id]"
+        :widget="widget"
+        :definition="store.registry.get(widget.type)"
+        :layout="store.state.value.layouts[widget.id]!"
+        :selected="store.selectedWidgetId.value === widget.id"
+        :viewport="viewport"
+        @select="store.selectWidget"
+        @commit-layout="store.commitWidgetLayout"
+        @update-config="store.updateWidgetConfig"
+        @open-context-menu="store.openContextMenu"
+        @remove="store.removeWidget"
+      />
+    </template>
+
+    <WidgetContextMenu
+      v-if="store.contextMenu.value"
+      :menu="store.contextMenu.value"
+      :viewport="viewport"
+      @bring-to-front="store.bringToFront"
+      @send-to-back="store.sendToBack"
+      @remove="store.removeWidget"
+      @close="store.closeContextMenu"
+    />
+
+    <WorkspaceBar
+      :workspaces="store.state.value.workspaces"
+      :active-workspace-id="store.state.value.activeWorkspaceId"
+      :widget-definitions="store.registry.list()"
+      @switch-workspace="store.switchWorkspace"
+      @create-workspace="store.createWorkspace()"
+      @rename-workspace="store.renameWorkspace"
+      @delete-workspace="store.deleteWorkspace"
+      @add-widget="(type) => store.addWidget(type, viewport)"
+    />
+  </main>
 </template>
 
 <style>

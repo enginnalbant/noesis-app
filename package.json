@@ -14,7 +14,8 @@
     "lint:eslint": "eslint . --fix --cache",
     "lint:check": "oxlint . && eslint .",
     "format": "prettier --write --experimental-cli src/",
-    "format:check": "prettier --check --experimental-cli src/"
+    "format:check": "prettier --check --experimental-cli src/",
+    "test": "node --test src/features/desktop/__tests__/*.test.ts"
   },
   "dependencies": {
     "vue": "^3.5.47"
