@@ -1,0 +1,56 @@
+/*
+ * NOESIS Desktop — Shapes, Surfaces, Elevation & Motion Tokens (Stage 02)
+ * No Glassmorphism or decorative blur effects.
+ */
+
+@layer tokens {
+  :root {
+    /* Borders */
+    --border-width-thin: 1px;
+    --border-width-strong: 2px;
+
+    /* Border radii */
+    --radius-none: 0px;
+    --radius-sm: 0.25rem; /* 4px */
+    --radius-md: 0.5rem; /* 8px */
+    --radius-lg: 0.75rem; /* 12px */
+    --radius-xl: 1rem; /* 16px */
+    --radius-full: 9999px;
+
+    /* Elevation shadows — Light */
+    --shadow-sm: 0 1px 2px 0 rgb(18 22 29 / 0.06);
+    --shadow-md: 0 4px 12px -2px rgb(18 22 29 / 0.08), 0 2px 4px -2px rgb(18 22 29 / 0.04);
+    --shadow-lg: 0 12px 28px -4px rgb(18 22 29 / 0.12), 0 4px 8px -4px rgb(18 22 29 / 0.06);
+
+    /* Focus ring */
+    --focus-ring-width: 2px;
+    --focus-ring-offset: 2px;
+
+    /* Motion timing (respects prefers-reduced-motion in base.css) */
+    --duration-fast: 120ms;
+    --duration-normal: 200ms;
+    --duration-slow: 320ms;
+    --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+
+    /* Semantic z-index layers for future desktop surfaces */
+    --z-canvas: 0;
+    --z-surface: 10;
+    --z-floating: 100;
+    --z-overlay: 200;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme='light']) {
+      --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.35);
+      --shadow-md: 0 6px 16px -2px rgb(0 0 0 / 0.45), 0 2px 6px -2px rgb(0 0 0 / 0.3);
+      --shadow-lg: 0 16px 36px -4px rgb(0 0 0 / 0.6), 0 6px 12px -4px rgb(0 0 0 / 0.4);
+    }
+  }
+
+  :root[data-theme='dark'],
+  :root[data-theme='oled'] {
+    --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.35);
+    --shadow-md: 0 6px 16px -2px rgb(0 0 0 / 0.45), 0 2px 6px -2px rgb(0 0 0 / 0.3);
+    --shadow-lg: 0 16px 36px -4px rgb(0 0 0 / 0.6), 0 6px 12px -4px rgb(0 0 0 / 0.4);
+  }
+}

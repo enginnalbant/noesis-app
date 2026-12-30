@@ -1,0 +1,231 @@
+/*
+ * NOESIS Desktop — Color Tokens (Stage 02)
+ * Tiered progressive-enhancement architecture (strictly ordered so no later
+ * sRGB rule can ever downgrade an OKLCH or Display P3 declaration):
+ *   Tier 1: sRGB hex baseline (Light, System Dark, Explicit Light/Dark/OLED)
+ *   Tier 2: OKLCH enhancement via @supports (strictly within sRGB gamut)
+ *   Tier 3: Display P3 accent enhancement via @media (color-gamut: p3)
+ */
+
+@layer tokens {
+  /* ==========================================================================
+     Tier 1 — sRGB Baseline
+     ========================================================================== */
+
+  :root {
+    /* Primitive neutrals — Light (sRGB baseline) */
+    --color-neutral-0: #ffffff;
+    --color-neutral-50: #f7f8fa;
+    --color-neutral-100: #eef0f4;
+    --color-neutral-200: #dde1e8;
+    --color-neutral-300: #c5ccd6;
+    --color-neutral-500: #687385;
+    --color-neutral-700: #333b48;
+    --color-neutral-900: #12161d;
+
+    /* Primitive accent — Light (sRGB baseline) */
+    --color-accent-500: #2563eb;
+    --color-accent-600: #1d4ed8;
+    --color-accent-soft: #dbeafe;
+
+    /* Semantic surfaces — Light default */
+    --surface-canvas: var(--color-neutral-50);
+    --surface-base: var(--color-neutral-0);
+    --surface-elevated: var(--color-neutral-0);
+    --surface-subtle: var(--color-neutral-100);
+
+    /* Semantic text */
+    --text-primary: var(--color-neutral-900);
+    --text-secondary: var(--color-neutral-700);
+    --text-muted: var(--color-neutral-500);
+    --text-on-accent: var(--color-neutral-0);
+
+    /* Semantic borders */
+    --border-subtle: var(--color-neutral-200);
+    --border-strong: var(--color-neutral-300);
+
+    /* Semantic interactive */
+    --accent-primary: var(--color-accent-500);
+    --accent-primary-hover: var(--color-accent-600);
+    --accent-subtle: var(--color-accent-soft);
+    --focus-ring-color: var(--accent-primary);
+
+    /* Backwards-compatible alias from Stage 01 */
+    --canvas-background: var(--surface-canvas);
+  }
+
+  /* System-adaptive OLED-friendly Dark theme (sRGB baseline) */
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme='light']) {
+      --surface-canvas: #090b0f;
+      --surface-base: #101319;
+      --surface-elevated: #171b24;
+      --surface-subtle: #141820;
+
+      --text-primary: #f1f3f7;
+      --text-secondary: #b7c0ce;
+      --text-muted: #7f8a9c;
+      --text-on-accent: #ffffff;
+
+      --border-subtle: #1f2530;
+      --border-strong: #2e3645;
+
+      --accent-primary: #4f86ff;
+      --accent-primary-hover: #6b9aff;
+      --accent-subtle: #162440;
+      --focus-ring-color: var(--accent-primary-hover);
+    }
+  }
+
+  /* Explicit Light theme hook */
+  :root[data-theme='light'] {
+    color-scheme: light;
+  }
+
+  /* Explicit Dark theme hook (sRGB baseline) */
+  :root[data-theme='dark'] {
+    color-scheme: dark;
+    --surface-canvas: #090b0f;
+    --surface-base: #101319;
+    --surface-elevated: #171b24;
+    --surface-subtle: #141820;
+
+    --text-primary: #f1f3f7;
+    --text-secondary: #b7c0ce;
+    --text-muted: #7f8a9c;
+    --text-on-accent: #ffffff;
+
+    --border-subtle: #1f2530;
+    --border-strong: #2e3645;
+
+    --accent-primary: #4f86ff;
+    --accent-primary-hover: #6b9aff;
+    --accent-subtle: #162440;
+    --focus-ring-color: var(--accent-primary-hover);
+  }
+
+  /* Explicit OLED true-black theme hook (sRGB baseline) */
+  :root[data-theme='oled'] {
+    color-scheme: dark;
+    --surface-canvas: #000000;
+    --surface-base: #0a0c10;
+    --surface-elevated: #12151c;
+    --surface-subtle: #0e1117;
+
+    --text-primary: #f4f6fa;
+    --text-secondary: #b7c0ce;
+    --text-muted: #7f8a9c;
+    --text-on-accent: #ffffff;
+
+    --border-subtle: #1b202a;
+    --border-strong: #2a3240;
+
+    --accent-primary: #4f86ff;
+    --accent-primary-hover: #6b9aff;
+    --accent-subtle: #13203a;
+    --focus-ring-color: var(--accent-primary-hover);
+  }
+
+  /* ==========================================================================
+     Tier 2 — OKLCH Progressive Enhancement (strictly within sRGB gamut)
+     ========================================================================== */
+
+  @supports (color: oklch(0.97 0.004 260)) {
+    :root {
+      --color-neutral-0: oklch(1 0 0);
+      --color-neutral-50: oklch(0.976 0.003 260);
+      --color-neutral-100: oklch(0.952 0.005 260);
+      --color-neutral-200: oklch(0.905 0.008 260);
+      --color-neutral-300: oklch(0.835 0.011 260);
+      --color-neutral-500: oklch(0.545 0.016 260);
+      --color-neutral-700: oklch(0.35 0.016 260);
+      --color-neutral-900: oklch(0.19 0.014 260);
+
+      --color-accent-500: oklch(0.55 0.21 262);
+      --color-accent-600: oklch(0.48 0.21 262);
+      --color-accent-soft: oklch(0.93 0.04 262);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme='light']) {
+        --surface-canvas: oklch(0.135 0.006 260);
+        --surface-base: oklch(0.175 0.008 260);
+        --surface-elevated: oklch(0.215 0.01 260);
+        --surface-subtle: oklch(0.195 0.009 260);
+
+        --text-primary: oklch(0.96 0.005 260);
+        --text-secondary: oklch(0.8 0.012 260);
+        --text-muted: oklch(0.62 0.015 260);
+
+        --border-subtle: oklch(0.26 0.011 260);
+        --border-strong: oklch(0.34 0.014 260);
+
+        --accent-primary: oklch(0.66 0.17 262);
+        --accent-primary-hover: oklch(0.73 0.13 262);
+        --accent-subtle: oklch(0.25 0.05 262);
+      }
+    }
+
+    :root[data-theme='dark'] {
+      --surface-canvas: oklch(0.135 0.006 260);
+      --surface-base: oklch(0.175 0.008 260);
+      --surface-elevated: oklch(0.215 0.01 260);
+      --surface-subtle: oklch(0.195 0.009 260);
+
+      --text-primary: oklch(0.96 0.005 260);
+      --text-secondary: oklch(0.8 0.012 260);
+      --text-muted: oklch(0.62 0.015 260);
+
+      --border-subtle: oklch(0.26 0.011 260);
+      --border-strong: oklch(0.34 0.014 260);
+
+      --accent-primary: oklch(0.66 0.17 262);
+      --accent-primary-hover: oklch(0.73 0.13 262);
+      --accent-subtle: oklch(0.25 0.05 262);
+    }
+
+    :root[data-theme='oled'] {
+      --surface-canvas: oklch(0 0 0);
+      --surface-base: oklch(0.145 0.007 260);
+      --surface-elevated: oklch(0.19 0.009 260);
+      --surface-subtle: oklch(0.168 0.008 260);
+
+      --text-primary: oklch(0.97 0.005 260);
+      --text-secondary: oklch(0.8 0.012 260);
+      --text-muted: oklch(0.62 0.015 260);
+
+      --border-subtle: oklch(0.235 0.01 260);
+      --border-strong: oklch(0.315 0.013 260);
+
+      --accent-primary: oklch(0.66 0.17 262);
+      --accent-primary-hover: oklch(0.73 0.13 262);
+      --accent-subtle: oklch(0.23 0.045 262);
+    }
+  }
+
+  /* ==========================================================================
+     Tier 3 — Display P3 Progressive Enhancement (outside sRGB, inside P3)
+     ========================================================================== */
+
+  @media (color-gamut: p3) {
+    @supports (color: oklch(0.55 0.26 262)) {
+      :root {
+        --color-accent-500: oklch(0.55 0.26 262);
+        --color-accent-600: oklch(0.48 0.25 262);
+      }
+
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme='light']) {
+          --accent-primary: oklch(0.66 0.19 262);
+          --accent-primary-hover: oklch(0.73 0.145 262);
+        }
+      }
+
+      :root[data-theme='dark'],
+      :root[data-theme='oled'] {
+        --accent-primary: oklch(0.66 0.19 262);
+        --accent-primary-hover: oklch(0.73 0.145 262);
+      }
+    }
+  }
+}

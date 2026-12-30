@@ -1,0 +1,51 @@
+/*
+ * NOESIS Desktop — Base Layer (Stage 02)
+ * Establishes color-scheme, full-viewport document geometry, system typography defaults,
+ * accessible focus-visible styling, and reduced-motion respect.
+ */
+
+@layer base {
+  :root {
+    color-scheme: light dark;
+    font-family: var(--font-sans);
+    font-size: 100%;
+    line-height: var(--leading-normal);
+    color: var(--text-primary);
+    background-color: var(--surface-canvas);
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  html {
+    block-size: 100%;
+    overflow: hidden;
+  }
+
+  body {
+    inline-size: 100%;
+    block-size: 100%;
+    min-block-size: 100dvh;
+    background-color: var(--surface-canvas);
+    color: var(--text-primary);
+    overflow: hidden;
+  }
+
+  #app {
+    inline-size: 100%;
+    block-size: 100%;
+  }
+
+  :focus-visible {
+    outline: var(--focus-ring-width) solid var(--focus-ring-color);
+    outline-offset: var(--focus-ring-offset);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :root {
+      --duration-fast: 0ms;
+      --duration-normal: 0ms;
+      --duration-slow: 0ms;
+    }
+  }
+}

@@ -1,50 +1,13 @@
+/*
+ * NOESIS Desktop — Global CSS Entry Point (Stage 02)
+ * Explicit Cascade Layer order (CUBE CSS + native CSS architecture).
+ */
+
 @layer reset, tokens, base, composition, blocks, utilities, overrides;
 
-@layer reset {
-  *,
-  *::before,
-  *::after {
-    box-sizing: border-box;
-  }
-
-  html,
-  body {
-    margin: 0;
-    padding: 0;
-  }
-}
-
-@layer tokens {
-  :root {
-    /* Temporary neutral placeholder surface for Stage 01 (sRGB baseline) */
-    --canvas-background: #f3f4f6;
-  }
-
-  @supports (color: oklch(0.967 0.003 264.542)) {
-    :root {
-      /* Temporary neutral placeholder surface for Stage 01 (OKLCH equivalent) */
-      --canvas-background: oklch(0.967 0.003 264.542);
-    }
-  }
-}
-
-@layer base {
-  html {
-    block-size: 100%;
-    overflow: hidden;
-  }
-
-  body {
-    inline-size: 100%;
-    block-size: 100%;
-    min-block-size: 100dvh;
-    background-color: var(--canvas-background);
-    overflow: hidden;
-  }
-
-  #app {
-    inline-size: 100%;
-    block-size: 100%;
-    min-block-size: 100dvh;
-  }
-}
+@import './reset.css';
+@import './tokens/color.css';
+@import './tokens/typography.css';
+@import './tokens/spacing.css';
+@import './tokens/surfaces.css';
+@import './base.css';

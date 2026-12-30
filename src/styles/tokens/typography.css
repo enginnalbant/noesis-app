@@ -1,0 +1,40 @@
+/*
+ * NOESIS Desktop — Typography Tokens (Stage 02)
+ * Uses modern system UI and monospace font stacks for zero network overhead,
+ * crisp OS-native rendering on HiDPI displays, and complete Turkish glyph support.
+ */
+
+@layer tokens {
+  :root {
+    --font-sans:
+      system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
+      'Noto Sans', sans-serif;
+    --font-mono:
+      ui-monospace, 'SFMono-Regular', 'Cascadia Code', 'Segoe UI Mono', Menlo, Monaco, Consolas,
+      'Liberation Mono', monospace;
+
+    /* Type scale (CSS pixels / rem, 1rem = 16px default) */
+    --text-xs: 0.75rem; /* 12px */
+    --text-sm: 0.875rem; /* 14px */
+    --text-base: 1rem; /* 16px */
+    --text-lg: 1.125rem; /* 18px */
+    --text-xl: 1.25rem; /* 20px */
+    --text-2xl: 1.5rem; /* 24px */
+
+    /* Line heights */
+    --leading-tight: 1.25;
+    --leading-normal: 1.5;
+    --leading-relaxed: 1.65;
+
+    /* Font weights */
+    --weight-regular: 400;
+    --weight-medium: 500;
+    --weight-semibold: 600;
+    --weight-bold: 700;
+
+    /* Letter spacing */
+    --tracking-tight: -0.015em;
+    --tracking-normal: 0em;
+    --tracking-wide: 0.02em;
+  }
+}

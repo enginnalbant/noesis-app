@@ -13,11 +13,12 @@
 <style>
 @layer blocks {
   .desktop-canvas {
+    position: relative;
+    z-index: var(--z-canvas);
     display: block;
     inline-size: 100%;
     block-size: 100%;
-    min-block-size: 100dvh;
-    background-color: var(--canvas-background);
+    background-color: var(--surface-canvas);
     overflow: hidden;
   }
 }
