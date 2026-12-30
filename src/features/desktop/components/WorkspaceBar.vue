@@ -6,6 +6,7 @@ defineProps<{
   workspaces: readonly Workspace[]
   activeWorkspaceId: string
   widgetDefinitions: readonly WidgetDefinition[]
+  settingsOpen?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -14,11 +15,19 @@ const emit = defineEmits<{
   renameWorkspace: [workspaceId: string, name: string]
   deleteWorkspace: [workspaceId: string]
   addWidget: [type: string]
+  openSettings: []
 }>()
 
 const editingWorkspaceId = ref<string | null>(null)
 const draftName = ref('')
 const renameInputRef = ref<HTMLInputElement[] | null>(null)
+const settingsTriggerRef = ref<HTMLButtonElement | null>(null)
+
+function focusSettingsTrigger(): void {
+  settingsTriggerRef.value?.focus()
+}
+
+defineExpose({ focusSettingsTrigger })
 
 async function startRename(ws: Workspace): Promise<void> {
   editingWorkspaceId.value = ws.id
@@ -121,6 +130,20 @@ function cancelRename(): void {
         + {{ def.name }}
       </button>
     </div>
+
+    <div class="workspace-bar__divider" aria-hidden="true" />
+
+    <button
+      ref="settingsTriggerRef"
+      type="button"
+      class="workspace-bar__btn"
+      aria-haspopup="dialog"
+      :aria-expanded="Boolean(settingsOpen)"
+      data-testid="settings-trigger"
+      @click="emit('openSettings')"
+    >
+      Settings
+    </button>
   </nav>
 </template>
 

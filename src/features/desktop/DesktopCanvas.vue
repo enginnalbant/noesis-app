@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import type { ViewportSize } from './types.ts'
 import type { WallpaperConfig } from './preferences/types.ts'
 import { useDesktopStore } from './state/useDesktopStore.ts'
@@ -7,6 +7,7 @@ import DesktopWallpaper from './wallpaper/DesktopWallpaper.vue'
 import WidgetFrame from './widgets/WidgetFrame.vue'
 import WidgetContextMenu from './components/WidgetContextMenu.vue'
 import WorkspaceBar from './components/WorkspaceBar.vue'
+import SettingsPanel from './components/SettingsPanel.vue'
 
 defineProps<{
   wallpaper?: WallpaperConfig
@@ -14,10 +15,23 @@ defineProps<{
 
 const store = useDesktopStore()
 const canvasRef = ref<HTMLElement | null>(null)
+const workspaceBarRef = ref<InstanceType<typeof WorkspaceBar> | null>(null)
+const settingsOpen = ref(false)
 const viewport = ref<ViewportSize>({
   width: typeof window !== 'undefined' ? window.innerWidth : 1440,
   height: typeof window !== 'undefined' ? window.innerHeight : 900,
 })
+
+function openSettings(): void {
+  store.closeContextMenu()
+  settingsOpen.value = true
+}
+
+async function closeSettings(): Promise<void> {
+  settingsOpen.value = false
+  await nextTick()
+  workspaceBarRef.value?.focusSettingsTrigger()
+}
 
 function syncViewport(): void {
   const rect = canvasRef.value?.getBoundingClientRect()
@@ -81,15 +95,20 @@ onBeforeUnmount(() => {
     />
 
     <WorkspaceBar
+      ref="workspaceBarRef"
       :workspaces="store.state.value.workspaces"
       :active-workspace-id="store.state.value.activeWorkspaceId"
       :widget-definitions="store.registry.list()"
+      :settings-open="settingsOpen"
       @switch-workspace="store.switchWorkspace"
       @create-workspace="store.createWorkspace()"
       @rename-workspace="store.renameWorkspace"
       @delete-workspace="store.deleteWorkspace"
       @add-widget="(type) => store.addWidget(type, viewport)"
+      @open-settings="openSettings"
     />
+
+    <SettingsPanel v-if="settingsOpen" @close="closeSettings" />
   </main>
 </template>
 
