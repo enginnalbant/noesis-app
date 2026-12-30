@@ -40,8 +40,12 @@ export const BUILTIN_WALLPAPER_PRESETS: readonly WallpaperPresetDefinition[] = [
   { mode: 'gradient', id: 'graphite-glow', label: 'Graphite Glow' },
 ] as const
 
-function assertNever(value: never): never {
-  throw new Error(`Unexpected value: ${String(value)}`)
+/**
+ * Preserves compile-time exhaustiveness checking on discriminated unions
+ * while returning a safe default instead of throwing on malformed runtime input.
+ */
+function exhaustiveWallpaperFallback(_value: never): WallpaperConfig {
+  return { mode: 'default' }
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -75,25 +79,49 @@ export function createDefaultPreferences(): DesktopPreferences {
   }
 }
 
-function cloneWallpaperConfig(wallpaper: WallpaperConfig): WallpaperConfig {
-  switch (wallpaper.mode) {
-    case 'default':
-      return { mode: 'default' }
-    case 'solid':
-      return isSolidWallpaperPresetId(wallpaper.presetId)
-        ? { mode: 'solid', presetId: wallpaper.presetId }
-        : { mode: 'default' }
-    case 'gradient':
-      return isGradientWallpaperPresetId(wallpaper.presetId)
-        ? { mode: 'gradient', presetId: wallpaper.presetId }
-        : { mode: 'default' }
-    case 'image':
-      return isValidWallpaperAssetId(wallpaper.assetId)
-        ? { mode: 'image', assetId: wallpaper.assetId }
-        : { mode: 'default' }
-    default:
-      return assertNever(wallpaper)
+function isValidWallpaperConfig(value: unknown): value is WallpaperConfig {
+  if (!isRecord(value) || !isWallpaperMode(value.mode)) {
+    return false
   }
+  switch (value.mode) {
+    case 'default':
+      return true
+    case 'solid':
+      return isSolidWallpaperPresetId(value.presetId)
+    case 'gradient':
+      return isGradientWallpaperPresetId(value.presetId)
+    case 'image':
+      return isValidWallpaperAssetId(value.assetId)
+    default:
+      exhaustiveWallpaperFallback(value.mode)
+      return false
+  }
+}
+
+function sanitizeAppearanceMode(preferences: unknown): {
+  mode: AppearanceMode
+  valid: boolean
+} {
+  if (
+    isRecord(preferences) &&
+    isRecord(preferences.appearance) &&
+    isAppearanceMode(preferences.appearance.mode)
+  ) {
+    return { mode: preferences.appearance.mode, valid: true }
+  }
+  return { mode: 'system', valid: false }
+}
+
+function sanitizeWallpaperConfig(preferences: unknown): {
+  wallpaper: WallpaperConfig
+  valid: boolean
+} {
+  if (isRecord(preferences) && isRecord(preferences.wallpaper)) {
+    const issues: PreferenceValidationIssueCode[] = []
+    const wallpaper = normalizeWallpaper(preferences.wallpaper, issues)
+    return { wallpaper, valid: issues.length === 0 }
+  }
+  return { wallpaper: { mode: 'default' }, valid: false }
 }
 
 /**
@@ -103,12 +131,8 @@ function cloneWallpaperConfig(wallpaper: WallpaperConfig): WallpaperConfig {
 export function toPersistedPreferencesV1(
   preferences: DesktopPreferences,
 ): PersistedDesktopPreferencesV1 {
-  const mode: AppearanceMode = isAppearanceMode(preferences.appearance?.mode)
-    ? preferences.appearance.mode
-    : 'system'
-  const wallpaper = isRecord(preferences.wallpaper)
-    ? normalizeWallpaper(preferences.wallpaper, [])
-    : { mode: 'default' as const }
+  const { mode } = sanitizeAppearanceMode(preferences)
+  const { wallpaper } = sanitizeWallpaperConfig(preferences)
 
   return {
     version: PREFERENCES_SCHEMA_VERSION,
@@ -158,7 +182,7 @@ function normalizeWallpaper(
       issues.push('invalid-wallpaper-asset-id')
       return { mode: 'default' }
     default:
-      return assertNever(rawMode)
+      return exhaustiveWallpaperFallback(rawMode)
   }
 }
 
@@ -242,23 +266,43 @@ export function setAppearanceModeInPreferences(
   preferences: DesktopPreferences,
   mode: AppearanceMode,
 ): DesktopPreferences {
-  if (!isAppearanceMode(mode) || preferences.appearance.mode === mode) {
+  const currentAppearance = sanitizeAppearanceMode(preferences)
+  const currentWallpaper = sanitizeWallpaperConfig(preferences)
+  const isStateClean = currentAppearance.valid && currentWallpaper.valid
+
+  if (!isAppearanceMode(mode)) {
+    return isStateClean
+      ? preferences
+      : { appearance: { mode: currentAppearance.mode }, wallpaper: currentWallpaper.wallpaper }
+  }
+
+  if (isStateClean && currentAppearance.mode === mode) {
     return preferences
   }
+
   return {
     appearance: { mode },
-    wallpaper: cloneWallpaperConfig(preferences.wallpaper),
+    wallpaper: currentWallpaper.wallpaper,
   }
 }
 
 export function setDefaultWallpaperInPreferences(
   preferences: DesktopPreferences,
 ): DesktopPreferences {
-  if (preferences.wallpaper.mode === 'default') {
+  const currentAppearance = sanitizeAppearanceMode(preferences)
+  const currentWallpaperValid =
+    isRecord(preferences) && isValidWallpaperConfig(preferences.wallpaper)
+
+  if (
+    currentAppearance.valid &&
+    currentWallpaperValid &&
+    preferences.wallpaper.mode === 'default'
+  ) {
     return preferences
   }
+
   return {
-    appearance: { mode: preferences.appearance.mode },
+    appearance: { mode: currentAppearance.mode },
     wallpaper: { mode: 'default' },
   }
 }
@@ -267,14 +311,26 @@ export function setSolidWallpaperInPreferences(
   preferences: DesktopPreferences,
   presetId: SolidWallpaperPresetId,
 ): DesktopPreferences {
+  const currentAppearance = sanitizeAppearanceMode(preferences)
+  const currentWallpaper = sanitizeWallpaperConfig(preferences)
+  const isStateClean = currentAppearance.valid && currentWallpaper.valid
+
   if (!isSolidWallpaperPresetId(presetId)) {
+    return isStateClean
+      ? preferences
+      : { appearance: { mode: currentAppearance.mode }, wallpaper: currentWallpaper.wallpaper }
+  }
+
+  if (
+    isStateClean &&
+    currentWallpaper.wallpaper.mode === 'solid' &&
+    currentWallpaper.wallpaper.presetId === presetId
+  ) {
     return preferences
   }
-  if (preferences.wallpaper.mode === 'solid' && preferences.wallpaper.presetId === presetId) {
-    return preferences
-  }
+
   return {
-    appearance: { mode: preferences.appearance.mode },
+    appearance: { mode: currentAppearance.mode },
     wallpaper: { mode: 'solid', presetId },
   }
 }
@@ -283,14 +339,26 @@ export function setGradientWallpaperInPreferences(
   preferences: DesktopPreferences,
   presetId: GradientWallpaperPresetId,
 ): DesktopPreferences {
+  const currentAppearance = sanitizeAppearanceMode(preferences)
+  const currentWallpaper = sanitizeWallpaperConfig(preferences)
+  const isStateClean = currentAppearance.valid && currentWallpaper.valid
+
   if (!isGradientWallpaperPresetId(presetId)) {
+    return isStateClean
+      ? preferences
+      : { appearance: { mode: currentAppearance.mode }, wallpaper: currentWallpaper.wallpaper }
+  }
+
+  if (
+    isStateClean &&
+    currentWallpaper.wallpaper.mode === 'gradient' &&
+    currentWallpaper.wallpaper.presetId === presetId
+  ) {
     return preferences
   }
-  if (preferences.wallpaper.mode === 'gradient' && preferences.wallpaper.presetId === presetId) {
-    return preferences
-  }
+
   return {
-    appearance: { mode: preferences.appearance.mode },
+    appearance: { mode: currentAppearance.mode },
     wallpaper: { mode: 'gradient', presetId },
   }
 }
@@ -299,14 +367,26 @@ export function setImageWallpaperInPreferences(
   preferences: DesktopPreferences,
   assetId: WallpaperAssetId,
 ): DesktopPreferences {
+  const currentAppearance = sanitizeAppearanceMode(preferences)
+  const currentWallpaper = sanitizeWallpaperConfig(preferences)
+  const isStateClean = currentAppearance.valid && currentWallpaper.valid
+
   if (!isValidWallpaperAssetId(assetId)) {
+    return isStateClean
+      ? preferences
+      : { appearance: { mode: currentAppearance.mode }, wallpaper: currentWallpaper.wallpaper }
+  }
+
+  if (
+    isStateClean &&
+    currentWallpaper.wallpaper.mode === 'image' &&
+    currentWallpaper.wallpaper.assetId === assetId
+  ) {
     return preferences
   }
-  if (preferences.wallpaper.mode === 'image' && preferences.wallpaper.assetId === assetId) {
-    return preferences
-  }
+
   return {
-    appearance: { mode: preferences.appearance.mode },
+    appearance: { mode: currentAppearance.mode },
     wallpaper: { mode: 'image', assetId },
   }
 }

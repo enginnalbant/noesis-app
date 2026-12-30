@@ -355,4 +355,76 @@ describe('Preferences State Transitions & Immutability', () => {
     assert.notEqual(afterWallpaperChange.appearance, afterAppearanceChange.appearance)
     assert.notEqual(afterWallpaperChange.wallpaper, afterAppearanceChange.wallpaper)
   })
+
+  it('safely recovers without throwing when transitions receive malformed runtime state', () => {
+    // 1. Invalid wallpaper discriminant passed into setAppearanceModeInPreferences
+    const badWallpaperMode = {
+      appearance: { mode: 'light' },
+      wallpaper: { mode: 'video', url: 'https://example.com/v.mp4' },
+    } as unknown as DesktopPreferences
+    const afterAppearance = setAppearanceModeInPreferences(badWallpaperMode, 'dark')
+    assert.deepEqual(afterAppearance, {
+      appearance: { mode: 'dark' },
+      wallpaper: { mode: 'default' },
+    })
+    assert.equal(
+      validateAndNormalizePreferences(toPersistedPreferencesV1(afterAppearance)).status,
+      'valid',
+    )
+
+    // 2. Malformed appearance mode passed into wallpaper transition functions
+    const badAppearance = {
+      appearance: { mode: 'neon' },
+      wallpaper: { mode: 'solid', presetId: 'slate-mist' },
+    } as unknown as DesktopPreferences
+
+    const afterSolid = setSolidWallpaperInPreferences(badAppearance, 'deep-slate')
+    assert.deepEqual(afterSolid, {
+      appearance: { mode: 'system' },
+      wallpaper: { mode: 'solid', presetId: 'deep-slate' },
+    })
+
+    const afterGradient = setGradientWallpaperInPreferences(badAppearance, 'nordic-dusk')
+    assert.deepEqual(afterGradient, {
+      appearance: { mode: 'system' },
+      wallpaper: { mode: 'gradient', presetId: 'nordic-dusk' },
+    })
+
+    const afterImage = setImageWallpaperInPreferences(badAppearance, 'wp-safe-1')
+    assert.deepEqual(afterImage, {
+      appearance: { mode: 'system' },
+      wallpaper: { mode: 'image', assetId: 'wp-safe-1' },
+    })
+
+    const afterDefault = setDefaultWallpaperInPreferences(badAppearance)
+    assert.deepEqual(afterDefault, {
+      appearance: { mode: 'system' },
+      wallpaper: { mode: 'default' },
+    })
+
+    // 3. Null or malformed nested preference objects preserve valid sibling & sanitize bad sibling
+    const nullWallpaper = {
+      appearance: { mode: 'oled' },
+      wallpaper: null,
+    } as unknown as DesktopPreferences
+    assert.deepEqual(setAppearanceModeInPreferences(nullWallpaper, 'oled'), {
+      appearance: { mode: 'oled' },
+      wallpaper: { mode: 'default' },
+    })
+
+    const nullAppearance = {
+      appearance: null,
+      wallpaper: { mode: 'gradient', presetId: 'indigo-night' },
+    } as unknown as DesktopPreferences
+    assert.deepEqual(setAppearanceModeInPreferences(nullAppearance, 'invalid' as AppearanceMode), {
+      appearance: { mode: 'system' },
+      wallpaper: { mode: 'gradient', presetId: 'indigo-night' },
+    })
+
+    const nullRoot = null as unknown as DesktopPreferences
+    assert.deepEqual(setSolidWallpaperInPreferences(nullRoot, 'warm-stone'), {
+      appearance: { mode: 'system' },
+      wallpaper: { mode: 'solid', presetId: 'warm-stone' },
+    })
+  })
 })
