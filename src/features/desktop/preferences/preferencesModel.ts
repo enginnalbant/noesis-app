@@ -24,7 +24,8 @@ const GRADIENT_PRESET_SET: ReadonlySet<string> = new Set(GRADIENT_WALLPAPER_PRES
 
 /**
  * Asset IDs must be compact, printable identifiers (alphanumeric, '.', '_', '-'),
- * explicitly excluding blob:/data:/http:/https: URLs, whitespace, and control chars.
+ * explicitly excluding blob:/data:/http:/https: URLs, whitespace, control chars,
+ * and path-traversal sequences ('..').
  */
 const ASSET_ID_PATTERN = /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/
 
@@ -38,6 +39,10 @@ export const BUILTIN_WALLPAPER_PRESETS: readonly WallpaperPresetDefinition[] = [
   { mode: 'gradient', id: 'indigo-night', label: 'Indigo Night' },
   { mode: 'gradient', id: 'graphite-glow', label: 'Graphite Glow' },
 ] as const
+
+function assertNever(value: never): never {
+  throw new Error(`Unexpected value: ${String(value)}`)
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -60,7 +65,7 @@ export function isGradientWallpaperPresetId(value: unknown): value is GradientWa
 }
 
 export function isValidWallpaperAssetId(value: unknown): value is WallpaperAssetId {
-  return typeof value === 'string' && ASSET_ID_PATTERN.test(value)
+  return typeof value === 'string' && ASSET_ID_PATTERN.test(value) && !value.includes('..')
 }
 
 export function createDefaultPreferences(): DesktopPreferences {
@@ -70,31 +75,50 @@ export function createDefaultPreferences(): DesktopPreferences {
   }
 }
 
-export function toPersistedPreferencesV1(
-  preferences: DesktopPreferences,
-): PersistedDesktopPreferencesV1 {
-  return {
-    version: PREFERENCES_SCHEMA_VERSION,
-    appearance: { mode: preferences.appearance.mode },
-    wallpaper: cloneWallpaperConfig(preferences.wallpaper),
-  }
-}
-
-export function serializePreferences(preferences: DesktopPreferences): string {
-  return JSON.stringify(toPersistedPreferencesV1(preferences))
-}
-
 function cloneWallpaperConfig(wallpaper: WallpaperConfig): WallpaperConfig {
   switch (wallpaper.mode) {
     case 'default':
       return { mode: 'default' }
     case 'solid':
-      return { mode: 'solid', presetId: wallpaper.presetId }
+      return isSolidWallpaperPresetId(wallpaper.presetId)
+        ? { mode: 'solid', presetId: wallpaper.presetId }
+        : { mode: 'default' }
     case 'gradient':
-      return { mode: 'gradient', presetId: wallpaper.presetId }
+      return isGradientWallpaperPresetId(wallpaper.presetId)
+        ? { mode: 'gradient', presetId: wallpaper.presetId }
+        : { mode: 'default' }
     case 'image':
-      return { mode: 'image', assetId: wallpaper.assetId }
+      return isValidWallpaperAssetId(wallpaper.assetId)
+        ? { mode: 'image', assetId: wallpaper.assetId }
+        : { mode: 'default' }
+    default:
+      return assertNever(wallpaper)
   }
+}
+
+/**
+ * Converts domain preferences into a clean, versioned V1 document.
+ * Defensively sanitizes fields so invalid runtime values can never be serialized.
+ */
+export function toPersistedPreferencesV1(
+  preferences: DesktopPreferences,
+): PersistedDesktopPreferencesV1 {
+  const mode: AppearanceMode = isAppearanceMode(preferences.appearance?.mode)
+    ? preferences.appearance.mode
+    : 'system'
+  const wallpaper = isRecord(preferences.wallpaper)
+    ? normalizeWallpaper(preferences.wallpaper, [])
+    : { mode: 'default' as const }
+
+  return {
+    version: PREFERENCES_SCHEMA_VERSION,
+    appearance: { mode },
+    wallpaper,
+  }
+}
+
+export function serializePreferences(preferences: DesktopPreferences): string {
+  return JSON.stringify(toPersistedPreferencesV1(preferences))
 }
 
 function normalizeWallpaper(
@@ -133,15 +157,18 @@ function normalizeWallpaper(
       }
       issues.push('invalid-wallpaper-asset-id')
       return { mode: 'default' }
+    default:
+      return assertNever(rawMode)
   }
 }
 
 /**
  * Validates and normalizes an untrusted parsed preference document.
  * - Rejects non-object documents and unsupported schema versions safely.
- * - Sets preserveRaw=true for unsupported numeric versions so newer schemas are
- *   not silently overwritten on startup.
- * - Normalizes individual invalid fields to safe defaults while preserving valid siblings.
+ * - Sets preserveRaw=true for unsupported positive integer versions so newer
+ *   schemas are not silently overwritten on startup.
+ * - Normalizes individual invalid fields to safe defaults while preserving
+ *   valid sibling fields and stripping any unexpected properties.
  */
 export function validateAndNormalizePreferences(raw: unknown): PreferenceParseResult {
   if (!isRecord(raw)) {
@@ -219,8 +246,8 @@ export function setAppearanceModeInPreferences(
     return preferences
   }
   return {
-    ...preferences,
     appearance: { mode },
+    wallpaper: cloneWallpaperConfig(preferences.wallpaper),
   }
 }
 
@@ -231,7 +258,7 @@ export function setDefaultWallpaperInPreferences(
     return preferences
   }
   return {
-    ...preferences,
+    appearance: { mode: preferences.appearance.mode },
     wallpaper: { mode: 'default' },
   }
 }
@@ -247,7 +274,7 @@ export function setSolidWallpaperInPreferences(
     return preferences
   }
   return {
-    ...preferences,
+    appearance: { mode: preferences.appearance.mode },
     wallpaper: { mode: 'solid', presetId },
   }
 }
@@ -263,7 +290,7 @@ export function setGradientWallpaperInPreferences(
     return preferences
   }
   return {
-    ...preferences,
+    appearance: { mode: preferences.appearance.mode },
     wallpaper: { mode: 'gradient', presetId },
   }
 }
@@ -279,7 +306,7 @@ export function setImageWallpaperInPreferences(
     return preferences
   }
   return {
-    ...preferences,
+    appearance: { mode: preferences.appearance.mode },
     wallpaper: { mode: 'image', assetId },
   }
 }
