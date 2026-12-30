@@ -1,0 +1,6 @@
+{
+  "name": "NOESIS Desktop",
+  "description": "Empty full-viewport DOM-based desktop work surface for NOESIS Desktop.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
