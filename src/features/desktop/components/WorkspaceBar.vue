@@ -18,14 +18,15 @@ const emit = defineEmits<{
 
 const editingWorkspaceId = ref<string | null>(null)
 const draftName = ref('')
-const renameInputRef = ref<HTMLInputElement | null>(null)
+const renameInputRef = ref<HTMLInputElement[] | null>(null)
 
 async function startRename(ws: Workspace): Promise<void> {
   editingWorkspaceId.value = ws.id
   draftName.value = ws.name
   await nextTick()
-  renameInputRef.value?.focus()
-  renameInputRef.value?.select()
+  const input = renameInputRef.value?.[0]
+  input?.focus()
+  input?.select()
 }
 
 function commitRename(): void {
