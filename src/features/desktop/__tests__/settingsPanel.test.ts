@@ -24,6 +24,7 @@ describe('Settings Entry Point & Panel Shell Contracts (Step 06)', () => {
     assert.match(settingsPanelSfc, /<slot\s*\/>/)
     assert.match(settingsPanelSfc, /event\.key === 'Escape'/)
     assert.match(settingsPanelSfc, /event\.key !== 'Tab'/)
+    assert.match(settingsPanelSfc, /@click="onBackdropClick"/)
     assert.match(settingsPanelSfc, /removeEventListener\('keydown'/)
     assert.match(settingsPanelSfc, /@layer blocks/)
     assert.match(settingsPanelSfc, /var\(--z-overlay\)/)
@@ -40,7 +41,7 @@ describe('Settings Entry Point & Panel Shell Contracts (Step 06)', () => {
 
   it('keeps Settings state transient in DesktopCanvas without remounting widgets or persisting open state', () => {
     assert.match(canvasSfc, /const settingsOpen = ref\(false\)/)
-    assert.match(canvasSfc, /<SettingsPanel v-if="settingsOpen" @close="closeSettings" \/>/)
+    assert.match(canvasSfc, /<SettingsPanel v-if="settingsOpen" @close="closeSettings">/)
     assert.match(canvasSfc, /workspaceBarRef\.value\?\.focusSettingsTrigger\(\)/)
     assert.doesNotMatch(canvasSfc, /localStorage|indexedDB/)
   })

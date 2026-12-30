@@ -1,19 +1,23 @@
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import type { ViewportSize } from './types.ts'
 import type { WallpaperConfig } from './preferences/types.ts'
+import { usePreferencesStore } from './preferences/usePreferencesStore.ts'
 import { useDesktopStore } from './state/useDesktopStore.ts'
 import DesktopWallpaper from './wallpaper/DesktopWallpaper.vue'
 import WidgetFrame from './widgets/WidgetFrame.vue'
 import WidgetContextMenu from './components/WidgetContextMenu.vue'
 import WorkspaceBar from './components/WorkspaceBar.vue'
 import SettingsPanel from './components/SettingsPanel.vue'
+import AppearanceSettingsSection from './components/AppearanceSettingsSection.vue'
+import WallpaperSettingsSection from './components/WallpaperSettingsSection.vue'
 
-defineProps<{
+const props = defineProps<{
   wallpaper?: WallpaperConfig
 }>()
 
 const store = useDesktopStore()
+const preferencesStore = usePreferencesStore()
 const canvasRef = ref<HTMLElement | null>(null)
 const workspaceBarRef = ref<InstanceType<typeof WorkspaceBar> | null>(null)
 const settingsOpen = ref(false)
@@ -21,6 +25,10 @@ const viewport = ref<ViewportSize>({
   width: typeof window !== 'undefined' ? window.innerWidth : 1440,
   height: typeof window !== 'undefined' ? window.innerHeight : 900,
 })
+
+const effectiveWallpaper = computed<WallpaperConfig>(
+  () => props.wallpaper ?? preferencesStore.preferences.value.wallpaper,
+)
 
 function openSettings(): void {
   store.closeContextMenu()
@@ -66,7 +74,10 @@ onBeforeUnmount(() => {
     data-testid="desktop-canvas"
     @pointerdown="onCanvasPointerDown"
   >
-    <DesktopWallpaper :wallpaper="wallpaper" />
+    <DesktopWallpaper
+      :wallpaper="effectiveWallpaper"
+      :image-object-url="preferencesStore.activeImageUrl.value"
+    />
 
     <template v-for="widget in store.activeWidgets.value" :key="widget.id">
       <WidgetFrame
@@ -108,7 +119,27 @@ onBeforeUnmount(() => {
       @open-settings="openSettings"
     />
 
-    <SettingsPanel v-if="settingsOpen" @close="closeSettings" />
+    <SettingsPanel v-if="settingsOpen" @close="closeSettings">
+      <AppearanceSettingsSection
+        :mode="preferencesStore.preferences.value.appearance.mode"
+        :resolved="preferencesStore.resolvedAppearance.value"
+        @select="preferencesStore.setAppearanceMode"
+      />
+      <WallpaperSettingsSection
+        :wallpaper="effectiveWallpaper"
+        :active-image-url="preferencesStore.activeImageUrl.value"
+        :active-image-metadata="preferencesStore.activeImageMetadata.value"
+        :status="preferencesStore.wallpaperOperationStatus.value"
+        :busy="preferencesStore.wallpaperBusy.value"
+        :error="preferencesStore.wallpaperError.value"
+        :notice="preferencesStore.wallpaperNotice.value"
+        @select-default="preferencesStore.setDefaultWallpaper()"
+        @select-solid="preferencesStore.setSolidWallpaper"
+        @select-gradient="preferencesStore.setGradientWallpaper"
+        @select-local-file="preferencesStore.applyLocalImageWallpaper"
+        @remove-image="preferencesStore.removeImageWallpaper()"
+      />
+    </SettingsPanel>
   </main>
 </template>
 

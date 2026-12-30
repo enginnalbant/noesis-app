@@ -16,8 +16,16 @@ function getFocusableElements(): HTMLElement[] {
   return Array.from(dialogRef.value.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR))
 }
 
+const backdropPointerDown = ref(false)
+
 function onBackdropPointerDown(event: PointerEvent): void {
-  if (event.target === event.currentTarget) {
+  backdropPointerDown.value = event.target === event.currentTarget
+}
+
+function onBackdropClick(event: MouseEvent): void {
+  const shouldClose = backdropPointerDown.value && event.target === event.currentTarget
+  backdropPointerDown.value = false
+  if (shouldClose) {
     emit('close')
   }
 }
@@ -70,6 +78,7 @@ onBeforeUnmount(() => {
     class="settings-backdrop"
     data-testid="settings-backdrop"
     @pointerdown="onBackdropPointerDown"
+    @click="onBackdropClick"
   >
     <section
       ref="dialogRef"
@@ -117,7 +126,7 @@ onBeforeUnmount(() => {
   .settings-panel {
     display: flex;
     flex-direction: column;
-    inline-size: min(26rem, calc(100vw - var(--space-6)));
+    inline-size: min(29rem, 100%);
     max-block-size: calc(100dvh - var(--space-8));
     background-color: var(--surface-elevated);
     color: var(--text-primary);
@@ -171,6 +180,9 @@ onBeforeUnmount(() => {
   }
 
   .settings-panel__body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-5);
     flex: 1 1 auto;
     min-block-size: 8rem;
     padding: var(--space-5);
